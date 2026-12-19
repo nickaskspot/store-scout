@@ -20,6 +20,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG = ROOT / "config.json"
+DEFAULT_SIGNATURES = ROOT / "signatures.json"
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 BROWSER_HEADERS = {
@@ -32,90 +33,105 @@ BROWSER_HEADERS = {
 }
 _thread_state = threading.local()
 
-PLATFORM_SIGNATURES = {
-    "Shopify": [r"cdn\.shopify\.com", r"Shopify\.theme", r"shopify-section", r"myshopify\.com"],
-    "WooCommerce": [r"woocommerce", r"wp-content/plugins/woocommerce", r"wc-ajax"],
-    "PrestaShop": [
-        r"(?:window\s*\.\s*)?\bprestashop\s*=\s*\{",
-        r"/modules/ps_[^/\"'?#]+/",
-        r"<meta\b(?=[^>]*\bname\s*=\s*['\"]generator['\"])(?=[^>]*\bcontent\s*=\s*['\"][^'\"]*prestashop)[^>]*>",
-        r"<meta\b(?=[^>]*\bcontent\s*=\s*['\"][^'\"]*prestashop)(?=[^>]*\bname\s*=\s*['\"]generator['\"])[^>]*>",
-    ],
-    "Magento": [r"mage/cookies", r"Magento_", r"static/version\d+", r"data-mage-init"],
-    "Shoper": [r"shoper\.pl", r"shoper\.com", r"(?:shop|sklep)[^\"']*\.shoper"],
-    "IdoSell": [r"idosell", r"iai-shop\.com", r"iai_shop"],
-}
-PLATFORM_SIGNAL_STRENGTH = {
-    "Shopify": {r"Shopify\.theme": 5, r"myshopify\.com": 5,
-                r"cdn\.shopify\.com": 4, r"shopify-section": 4},
-    "PrestaShop": {r"(?:window\s*\.\s*)?\bprestashop\s*=\s*\{": 6,
-                   r"/modules/ps_[^/\"'?#]+/": 5,
-                   r"<meta\b(?=[^>]*\bname\s*=\s*['\"]generator['\"])(?=[^>]*\bcontent\s*=\s*['\"][^'\"]*prestashop)[^>]*>": 7,
-                   r"<meta\b(?=[^>]*\bcontent\s*=\s*['\"][^'\"]*prestashop)(?=[^>]*\bname\s*=\s*['\"]generator['\"])[^>]*>": 7},
-}
-CHAT_SIGNATURES = {
-    "Tidio": [r"tidio\.co", r"code\.tidio\.co", r"tidioChatApi"],
-    "Smartsupp": [r"smartsupp\.com", r"smartsupp"],
-    "LiveChat": [r"cdn\.livechatinc\.com(?:/|$)", r"livechatinc\.com/tracking\.js"],
-    "Zendesk": [r"zdassets\.com", r"zopim\.com", r"zendesk\.com/embeddable"],
-    "Gorgias": [r"gorgias\.chat", r"config\.gorgias\.io"],
-    "Intercom": [r"widget\.intercom\.io", r"intercomSettings", r"intercomcdn\.com"],
-    "tawk.to": [r"tawk\.to", r"embed\.tawk\.to"],
-    "Crisp": [r"client\.crisp\.chat", r"crisp\.chat", r"\$crisp"],
-    "HubSpot chat": [r"js\.hs-scripts\.com", r"hs-chat", r"hubspot\.com/conversations"],
-    "Freshchat": [r"wchat\.freshchat\.com", r"freshchat", r"fw-cdn\.com"],
-    "Shopify Inbox": [r"shopify_inbox", r"shopify-inbox", r"inbox\.shopify\.com", r"shopify[-/]chat", r"shopifyChat"],
-    "Trengo": [r"trengo\.eu", r"trengo\.com", r"cdn\.trengo\.eu", r"TrengoWidget"],
-    "Userlike": [r"userlike\.com", r"userlike-cdn", r"userlike\/"],
-    "Re:amaze": [r"reamaze\.com", r"reamaze\.js", r"reamaze-embed"],
-    "Zoho SalesIQ": [r"salesiq\.zoho\.(?:com|eu|in|com\.au)", r"zoho\.com/salesiq", r"\$zoho\.salesiq"],
-    "Dixa": [r"dixa\.io", r"dixa\.com", r"client\.dixa\.io"],
-    "Salesforce chat": [r"salesforceliveagent\.com", r"liveagent\.salesforce\.com", r"salesforce\.com/embeddedservice"],
-    "Facebook Messenger": [r"m\.me/", r"facebook\.com/(?:plugins/customerchat|messenger)", r"fb-customerchat"],
-}
+def load_signatures(path: Path = DEFAULT_SIGNATURES) -> dict:
+    """Load vendor signatures by category from an editable JSON file."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    categories = data.get("categories")
+    if not isinstance(categories, dict):
+        raise ValueError('signatures.json must contain a "categories" object.')
+    return categories
 
 
-def detect_signatures(html: str, signatures: dict[str, list[str]]) -> list[str]:
-    """Return all matching signature labels in configured order (case-insensitive)."""
-    return list(matched_patterns(html, signatures))
+SIGNATURES = load_signatures()
 
 
-def matched_patterns(html: str, signatures: dict[str, list[str]]) -> dict[str, list[str]]:
+def pattern_specs(definition) -> list[tuple[str, float]]:
+    """Accept plain regex strings or {pattern, strength} entries."""
+    specs = []
+    if isinstance(definition, str):
+        return [(definition, 1)]
+    if isinstance(definition, list):
+        for item in definition:
+            if isinstance(item, str):
+                specs.append((item, 1))
+            elif isinstance(item, dict) and isinstance(item.get("pattern"), str):
+                specs.append((item["pattern"], float(item.get("strength", 1))))
+    return specs
+
+
+def matched_patterns(text: str, signatures: dict[str, object]) -> dict[str, list[str]]:
     """Return each label and its specific matched regex signatures."""
-    return {label: [pattern for pattern in patterns if re.search(pattern, html, re.IGNORECASE)]
-            for label, patterns in signatures.items()
-            if any(re.search(pattern, html, re.IGNORECASE) for pattern in patterns)}
+    found = {}
+    for label, definition in signatures.items():
+        matched = [pattern for pattern, _strength in pattern_specs(definition)
+                   if re.search(pattern, text, re.IGNORECASE)]
+        if matched:
+            found[label] = matched
+    return found
 
 
-def detect_platform(html: str) -> tuple[str, list[str]]:
-    matches = detect_signatures(html, PLATFORM_SIGNATURES)
-    if not matches:
+def detect_signatures(text: str, signatures: dict[str, object]) -> list[str]:
+    """Return all matching signature labels in configured order."""
+    return list(matched_patterns(text, signatures))
+
+
+def match_categories(text: str, signatures: dict) -> dict[str, dict[str, list[str]]]:
+    """Scan every configured category, including categories added by users."""
+    return {category: hits for category, vendors in signatures.items()
+            if (hits := matched_patterns(text, vendors))}
+
+
+def merge_category_matches(*matches: dict[str, dict[str, list[str]]]) -> dict[str, dict[str, list[str]]]:
+    merged: dict[str, dict[str, list[str]]] = {}
+    for source in matches:
+        for category, vendors in source.items():
+            category_hits = merged.setdefault(category, {})
+            for vendor, patterns in vendors.items():
+                bucket = category_hits.setdefault(vendor, [])
+                bucket.extend(pattern for pattern in patterns if pattern not in bucket)
+    return merged
+
+
+def select_platform(html: str, platform_signatures: dict) -> tuple[str, list[str]]:
+    details = matched_patterns(html, platform_signatures)
+    if not details:
         return "other/unknown", []
-    details = matched_patterns(html, PLATFORM_SIGNATURES)
-    selected = max(matches, key=lambda label: max(
-        (PLATFORM_SIGNAL_STRENGTH.get(label, {}).get(pattern, 1)
-         for pattern in details.get(label, [])), default=1))
-    return selected, matches
+    strengths = {
+        vendor: max((strength for pattern, strength in pattern_specs(platform_signatures[vendor])
+                     if pattern in matched), default=1)
+        for vendor, matched in details.items()
+    }
+    selected = max(details, key=lambda vendor: strengths[vendor])
+    return selected, list(details)
 
 
-def detect_chat(html: str) -> tuple[str, list[str]]:
-    matches = detect_signatures(html, CHAT_SIGNATURES)
-    script_matches = list(matched_script_srcs(html, CHAT_SIGNATURES))
-    selected = script_matches[0] if script_matches else (matches[0] if matches else "none found")
-    return selected, matches
+def detect_platform(html: str, signatures: dict | None = None) -> tuple[str, list[str]]:
+    categories = signatures or SIGNATURES
+    return select_platform(html, categories.get("platform", {}))
 
 
-def matched_script_srcs(html: str, signatures: dict[str, list[str]]) -> dict[str, list[str]]:
+def matched_script_srcs(html: str, chat_signatures: dict | None = None) -> dict[str, list[str]]:
     """Return vendors whose signatures appear in a script's src URL, with those URLs."""
+    chat_signatures = chat_signatures or SIGNATURES.get("chat", {})
     srcs = [next(group for group in match.groups() if group is not None)
             for match in re.finditer(r"<script\b[^>]*\bsrc\s*=\s*(?:\"([^\"]+)\"|'([^']+)')",
                                      html, re.IGNORECASE)]
     found: dict[str, list[str]] = {}
-    for label, patterns in signatures.items():
+    for label, definition in chat_signatures.items():
+        patterns = [pattern for pattern, _strength in pattern_specs(definition)]
         urls = [src for src in srcs if any(re.search(pattern, src, re.IGNORECASE) for pattern in patterns)]
         if urls:
             found[label] = urls
     return found
+
+
+def detect_chat(html: str, signatures: dict | None = None) -> tuple[str, list[str]]:
+    categories = signatures or SIGNATURES
+    chat_signatures = categories.get("chat", {})
+    matches = detect_signatures(html, chat_signatures)
+    script_matches = list(matched_script_srcs(html, chat_signatures))
+    selected = script_matches[0] if script_matches else (matches[0] if matches else "none found")
+    return selected, matches
 
 
 def retry_after_seconds(response: requests.Response, retry_index: int) -> float:
@@ -160,6 +176,31 @@ def fetch_homepage(url: str, timeout: int = 15, max_503_retries: int = 2) -> req
     raise AssertionError("unreachable")
 
 
+def extract_gtm_ids(html: str, limit: int = 2) -> list[str]:
+    """Find unique Google Tag Manager container IDs referenced by the HTML."""
+    ids = re.findall(r"\bGTM-[A-Z0-9]{4,9}\b", html, re.IGNORECASE)
+    return list(dict.fromkeys(value.upper() for value in ids))[:limit]
+
+
+def fetch_gtm_scripts(html: str) -> tuple[dict[str, str], list[dict], bool]:
+    """Fetch referenced GTM containers; return source text, fetch log, and 429 flag."""
+    sources: dict[str, str] = {}
+    fetch_log: list[dict] = []
+    deferred_429 = False
+    for container_id in extract_gtm_ids(html):
+        url = f"https://www.googletagmanager.com/gtm.js?id={container_id}"
+        try:
+            response = fetch_homepage(url, timeout=15, max_503_retries=2)
+            fetch_log.append({"id": container_id, "url": url, "http_status": response.status_code})
+            if response.status_code == 429:
+                deferred_429 = True
+            elif response.ok:
+                sources[container_id] = response.text
+        except requests.RequestException as exc:
+            fetch_log.append({"id": container_id, "url": url, "error": type(exc).__name__})
+    return sources, fetch_log, deferred_429
+
+
 def score_lead(platform: str, chat: str, config: dict) -> tuple[int, list[str]]:
     scoring = config["scoring"]
     reasons: list[str] = []
@@ -182,24 +223,19 @@ def score_lead(platform: str, chat: str, config: dict) -> tuple[int, list[str]]:
     return score, reasons
 
 
-BLOCKED_MARKERS = [
-    r"access denied", r"request blocked", r"temporarily blocked", r"verify you are human",
-    r"checking your browser", r"cf-challenge", r"cdn-cgi/challenge-platform",
-    r"unusual traffic",
-]
-
-
-def matched_block_markers(html: str) -> list[str]:
+def matched_block_markers(html: str, signatures: dict | None = None) -> list[str]:
     """Only treat explicit access-denial/challenge phrases as blocks.
 
     Generic mentions of cookies, JavaScript, or CAPTCHA are common in consent
     dialogs and site scripts, so they are intentionally not sufficient.
     """
-    return [marker for marker in BLOCKED_MARKERS if re.search(marker, html, re.IGNORECASE)]
+    categories = signatures or SIGNATURES
+    hits = matched_patterns(html, categories.get("access_block", {}))
+    return [pattern for patterns in hits.values() for pattern in patterns]
 
 
-def page_is_blocked(html: str) -> bool:
-    return bool(matched_block_markers(html))
+def page_is_blocked(html: str, signatures: dict | None = None) -> bool:
+    return bool(matched_block_markers(html, signatures))
 
 
 def normalized_url(domain: str) -> str:
@@ -218,11 +254,13 @@ def load_config(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def scan_domain(domain: str, config: dict) -> dict:
+def scan_domain(domain: str, config: dict, signatures: dict | None = None) -> dict:
+    signatures = signatures or SIGNATURES
     record: dict = {
         "timestamp": datetime.now(timezone.utc).isoformat(), "domain": domain,
         "http_status": None, "final_url": None, "platform_matches": [],
-        "chat_matches": [], "chat_signature_matches": {}, "score_reasons": [],
+        "chat_matches": [], "chat_signature_matches": {}, "category_matches_by_source": {},
+        "gtm_ids": [], "gtm_fetches": [], "score_reasons": [],
     }
     try:
         response = fetch_homepage(normalized_url(domain), timeout=15, max_503_retries=2)
@@ -232,16 +270,45 @@ def scan_domain(domain: str, config: dict) -> dict:
             result = {"domain": domain, "platform": "other/unknown", "chat_vendor": "could not check",
                       "score": "", "first_line": "", "status": f"http_{response.status_code}"}
             record["score_reasons"] = [f"HTTP {response.status_code}; page could not be checked"]
-        elif matched_block_markers(response.text):
-            block_signatures = matched_block_markers(response.text)
+        elif matched_block_markers(response.text, signatures):
+            block_signatures = matched_block_markers(response.text, signatures)
             result = {"domain": domain, "platform": "other/unknown", "chat_vendor": "could not check",
                       "score": "", "first_line": "", "status": "blocked"}
             record["blocked_signatures"] = block_signatures
             record["score_reasons"] = [f"explicit access-block marker matched: {marker}" for marker in block_signatures]
         else:
-            platform, platform_matches = detect_platform(response.text)
-            chat, chat_matches = detect_chat(response.text)
-            script_src_matches = matched_script_srcs(response.text, CHAT_SIGNATURES)
+            gtm_ids = extract_gtm_ids(response.text)
+            gtm_sources, gtm_fetches, gtm_429 = fetch_gtm_scripts(response.text)
+            html_category_matches = match_categories(response.text, signatures)
+            gtm_category_matches = merge_category_matches(
+                *(match_categories(text, signatures) for text in gtm_sources.values()))
+            all_category_matches = merge_category_matches(html_category_matches, gtm_category_matches)
+            platform, platform_matches = select_platform(
+                response.text, signatures.get("platform", {}))
+            html_chat_matches = html_category_matches.get("chat", {})
+            gtm_chat_matches = gtm_category_matches.get("chat", {})
+            chat_matches = list(all_category_matches.get("chat", {}))
+            html_script_matches = matched_script_srcs(response.text, signatures.get("chat", {}))
+            gtm_script_matches: dict[str, list[str]] = {}
+            for text in gtm_sources.values():
+                for vendor, urls in matched_script_srcs(text, signatures.get("chat", {})).items():
+                    gtm_script_matches.setdefault(vendor, []).extend(url for url in urls
+                                                                     if url not in gtm_script_matches.get(vendor, []))
+            if html_script_matches:
+                chat = next(iter(html_script_matches))
+                selection_source = "html_script_src"
+            elif gtm_script_matches:
+                chat = next(iter(gtm_script_matches))
+                selection_source = "gtm_script_src"
+            elif html_chat_matches:
+                chat = next(iter(html_chat_matches))
+                selection_source = "html"
+            elif gtm_chat_matches:
+                chat = next(iter(gtm_chat_matches))
+                selection_source = "gtm"
+            else:
+                chat = "none found"
+                selection_source = "none"
             score, reasons = score_lead(platform, chat, config)
             if chat == "none found":
                 if platform == "other/unknown":
@@ -254,12 +321,26 @@ def scan_domain(domain: str, config: dict) -> dict:
                 first_line = template.format(domain=domain, platform=platform, chat_vendor=chat)
             else:
                 first_line = config["templates"]["chat_found"].format(domain=domain, platform=platform, chat_vendor=chat)
+            chat_signature_sources: dict[str, dict[str, list[str]]] = {}
+            for source_name, source_matches in (("html", html_chat_matches), ("gtm", gtm_chat_matches)):
+                for vendor, patterns in source_matches.items():
+                    chat_signature_sources.setdefault(vendor, {})[source_name] = patterns
+            additional_matches = {category: vendors for category, vendors in all_category_matches.items()
+                                  if category not in {"platform", "chat"}}
             record.update(platform_matches=platform_matches, chat_matches=chat_matches,
-                          chat_signature_matches=matched_patterns(response.text, CHAT_SIGNATURES),
-                          script_src_chat_matches=script_src_matches,
+                          chat_signature_matches=all_category_matches.get("chat", {}),
+                          chat_signature_sources=chat_signature_sources,
+                          category_matches_by_source={"html": html_category_matches,
+                                                      "gtm": gtm_category_matches},
+                          additional_category_matches=additional_matches,
+                          gtm_ids=gtm_ids, gtm_fetches=gtm_fetches,
+                          script_src_chat_matches=html_script_matches,
                           chat_match_status="multiple" if len(chat_matches) > 1 else ("single" if chat_matches else "none"),
-                          chat_selection_source="script_src" if script_src_matches else ("page_signature" if chat_matches else "none"),
+                          chat_vendor_sources={vendor: list(sources) for vendor, sources in chat_signature_sources.items()},
+                          chat_selection_source=selection_source,
                           score_reasons=reasons)
+            if gtm_429:
+                record["_deferred_429_retry"] = True
             result = {"domain": domain, "platform": platform, "chat_vendor": chat,
                       "score": score, "first_line": first_line, "status": "ok"}
     except requests.RequestException as exc:
@@ -277,8 +358,10 @@ def scan_domain(domain: str, config: dict) -> dict:
 
 
 def run(input_csv: Path, output_csv: Path, log_path: Path, config_path: Path,
-        workers: int = 4, resume: bool = True) -> None:
+        workers: int = 4, resume: bool = True,
+        signatures_path: Path = DEFAULT_SIGNATURES) -> None:
     config = load_config(config_path)
+    signatures = load_signatures(signatures_path)
     previous: dict[str, dict] = {}
     if resume and log_path.exists():
         for line in log_path.read_text(encoding="utf-8").splitlines():
@@ -311,6 +394,7 @@ def run(input_csv: Path, output_csv: Path, log_path: Path, config_path: Path,
     deferred_429: list[str] = []
 
     def save_record(record: dict) -> None:
+        record.pop("_deferred_429_retry", None)
         result = record["result"]
         results_by_domain[record["domain"].lower()] = result
         with log_path.open("a", encoding="utf-8") as log:
@@ -318,10 +402,10 @@ def run(input_csv: Path, output_csv: Path, log_path: Path, config_path: Path,
         print(f"Scanned {record['domain']}: {result['status']}")
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futures = {pool.submit(scan_domain, domain, config): domain for domain in to_scan}
+        futures = {pool.submit(scan_domain, domain, config, signatures): domain for domain in to_scan}
         for future in as_completed(futures):
             record = future.result()
-            if record["result"]["status"] == "http_429":
+            if record["result"]["status"] == "http_429" or record.get("_deferred_429_retry"):
                 deferred_429.append(record["domain"])
                 print(f"Queued {record['domain']} for the end-of-run 429 retry")
             else:
@@ -330,7 +414,7 @@ def run(input_csv: Path, output_csv: Path, log_path: Path, config_path: Path,
         if deferred_429:
             print(f"Waiting 60 seconds before retrying {len(deferred_429)} rate-limited domains")
             time.sleep(60)
-            retry_futures = {pool.submit(scan_domain, domain, config): domain for domain in deferred_429}
+            retry_futures = {pool.submit(scan_domain, domain, config, signatures): domain for domain in deferred_429}
             for future in as_completed(retry_futures):
                 record = future.result()
                 record["deferred_429_retry"] = {"initial_status": 429, "pause_seconds": 60,
@@ -352,10 +436,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="results.csv")
     parser.add_argument("--log", default="run_log.jsonl")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    parser.add_argument("--signatures", default=str(DEFAULT_SIGNATURES), help="JSON signature categories file")
     parser.add_argument("--workers", type=int, default=4, help="Concurrent homepage requests (default: 4)")
     args = parser.parse_args(argv)
     try:
-        run(Path(args.input), Path(args.output), Path(args.log), Path(args.config), workers=args.workers)
+        run(Path(args.input), Path(args.output), Path(args.log), Path(args.config),
+            workers=args.workers, signatures_path=Path(args.signatures))
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

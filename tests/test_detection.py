@@ -5,7 +5,10 @@ import json
 import tempfile
 from unittest.mock import Mock, patch
 
-from store_scout import BROWSER_HEADERS, detect_chat, detect_platform, fetch_homepage, page_is_blocked, run
+from store_scout import (
+    BROWSER_HEADERS, DEFAULT_SIGNATURES, detect_chat, detect_platform, fetch_homepage,
+    load_config, load_signatures, page_is_blocked, run, scan_domain,
+)
 from evaluate import evaluate
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -62,6 +65,29 @@ class DetectionTests(unittest.TestCase):
         for expected, html in cases.items():
             with self.subTest(vendor=expected):
                 self.assertEqual(detect_chat(html), (expected, [expected]))
+
+    def test_generic_added_category_matches_without_code_changes(self):
+        signatures = {"reviews": {"ReviewCo": [r"reviews\.example"]}}
+        from store_scout import match_categories
+        self.assertEqual(match_categories("https://reviews.example/widget.js", signatures),
+                         {"reviews": {"ReviewCo": [r"reviews\.example"]}})
+
+    def test_gtm_container_id_extraction(self):
+        from store_scout import extract_gtm_ids
+        html = "<script>GTM-Ab12CD3 and gtm-EF45Gh6 then GTM-Ab12CD3</script>"
+        self.assertEqual(extract_gtm_ids(html), ["GTM-AB12CD3", "GTM-EF45GH6"])
+
+    def test_chat_signatures_are_reported_by_html_and_gtm_source(self):
+        html_response = Mock(status_code=200, ok=True, url="https://shop.example/",
+                             text='<script src="https://www.googletagmanager.com/gtm.js?id=GTM-ABCD123"></script>')
+        gtm_response = Mock(status_code=200, ok=True, url="https://www.googletagmanager.com/gtm.js?id=GTM-ABCD123",
+                             text="https://widget.intercom.io/widget/example")
+        with patch("store_scout.fetch_homepage", side_effect=[html_response, gtm_response]):
+            record = scan_domain("shop.example", load_config(Path(__file__).parents[1] / "config.json"),
+                                 load_signatures(DEFAULT_SIGNATURES))
+        self.assertEqual(record["result"]["chat_vendor"], "Intercom")
+        self.assertEqual(record["chat_signature_sources"]["Intercom"]["gtm"], [r"widget\.intercom\.io"])
+        self.assertEqual(record["gtm_ids"], ["GTM-ABCD123"])
 
     def test_cookie_consent_is_not_a_block(self):
         html = "<div class='cookie-consent'>We use cookies. Manage preferences. CAPTCHA may be used for security.</div>"
@@ -154,7 +180,7 @@ class DetectionTests(unittest.TestCase):
                 writer.writerows(base_rows)
             log_path = root / "run.jsonl"
 
-            def fake_run(subset, subset_output, log, config, workers=4, resume=False):
+            def fake_run(subset, subset_output, log, config, workers=4, resume=False, signatures_path=None):
                 with subset.open(newline="", encoding="utf-8-sig") as f:
                     domains = [row["domain"] for row in csv.DictReader(f)]
                 self.assertEqual(domains, ["a.example", "c.example"])

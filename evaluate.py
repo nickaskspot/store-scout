@@ -10,7 +10,7 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from store_scout import ROOT, run
+from store_scout import DEFAULT_SIGNATURES, ROOT, run
 
 
 def canonical(value: str) -> str:
@@ -21,7 +21,8 @@ def canonical(value: str) -> str:
 
 
 def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: Path,
-             workers: int = 4, top: int = 15, retry_none: bool = False) -> dict:
+             workers: int = 4, top: int = 15, retry_none: bool = False,
+             signatures_path: Path = DEFAULT_SIGNATURES) -> dict:
     started_at = time.perf_counter()
     with input_path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -54,7 +55,8 @@ def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: P
                 writer.writerows({"domain": domain} for domain in retry_domains)
             if retry_domains:
                 print(f"Rerunning {len(retry_domains)} none-found domains; reusing {reused_count} other results")
-                run(subset_input, subset_output, log_path, config_path, workers=workers, resume=False)
+                run(subset_input, subset_output, log_path, config_path, workers=workers,
+                    resume=False, signatures_path=signatures_path)
                 with subset_output.open(newline="", encoding="utf-8-sig") as f:
                     refreshed = {row["domain"].strip().lower(): row for row in csv.DictReader(f)}
                 prior_rows.update(refreshed)
@@ -65,7 +67,8 @@ def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: P
                 writer.writerows(prior_rows[domain] for domain in expected)
     else:
         # Evaluation always scans afresh so prior run logs cannot hide current misses.
-        run(input_path, output_path, log_path, config_path, workers=workers, resume=False)
+        run(input_path, output_path, log_path, config_path, workers=workers,
+            resume=False, signatures_path=signatures_path)
     with output_path.open(newline="", encoding="utf-8-sig") as f:
         predictions = {row["domain"].strip().lower(): row for row in csv.DictReader(f)}
     signatures: dict[str, dict] = {}
@@ -166,6 +169,7 @@ def main() -> int:
     parser.add_argument("--output", default="evaluation_results.csv")
     parser.add_argument("--log", default="evaluation_run_log.jsonl")
     parser.add_argument("--config", default=str(ROOT / "config.json"))
+    parser.add_argument("--signatures", default=str(DEFAULT_SIGNATURES), help="JSON signature categories file")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--top", type=int, default=15, help="Number of mismatch pairs/examples to print")
     parser.add_argument("--retry-none", action="store_true",
@@ -173,7 +177,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         evaluate(Path(args.input), Path(args.output), Path(args.log), Path(args.config),
-                 args.workers, args.top, retry_none=args.retry_none)
+                 args.workers, args.top, retry_none=args.retry_none,
+                 signatures_path=Path(args.signatures))
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         parser.exit(2, f"Error: {exc}\n")
     return 0
