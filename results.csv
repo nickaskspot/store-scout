@@ -1,11 +1,21 @@
 ﻿domain,platform,chat_vendor,score,first_line,status
-allbirds.com,Shopify,none found,100,"I noticed allbirds.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
-gymshark.com,Shopify,none found,100,"I noticed gymshark.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
-bombas.com,Shopify,none found,100,"I noticed bombas.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
-olipop.com,other/unknown,none found,0,,error: ConnectionError
-brooklinen.com,Shopify,none found,100,"I noticed brooklinen.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
-deathwishcoffee.com,Shopify,Gorgias,70,I noticed deathwishcoffee.com runs on Shopify and uses Gorgias for chat—curious how you're handling shopper questions before checkout.,ok
-manuatelier.com,Shopify,none found,100,"I noticed manuatelier.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
-www.fjallraven.com,other/unknown,none found,70,"I noticed www.fjallraven.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",http_403
-www.lego.com,other/unknown,none found,70,"I noticed www.lego.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",http_403
-www.patagonia.com,other/unknown,none found,70,"I noticed www.patagonia.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+formul.fr,PrestaShop,Smartsupp,75,I noticed formul.fr runs on PrestaShop and uses Smartsupp for chat; curious how you're handling shopper questions before checkout.,ok
+beggshoes.com,other/unknown,could not check,,,http_403
+dutchies.com,Shopify,Gorgias,70,I noticed dutchies.com runs on Shopify and uses Gorgias for chat; curious how you're handling shopper questions before checkout.,ok
+elizabethscarlett.com,Shopify,Gorgias,70,I noticed elizabethscarlett.com runs on Shopify and uses Gorgias for chat; curious how you're handling shopper questions before checkout.,ok
+rapid-couture.com,WooCommerce,none found,95,"I noticed rapid-couture.com runs on WooCommerce; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+sumisur.es,PrestaShop,Smartsupp,75,I noticed sumisur.es runs on PrestaShop and uses Smartsupp for chat; curious how you're handling shopper questions before checkout.,ok
+sportpacks.com,other/unknown,could not check,,,blocked
+bagutta.net,WooCommerce,none found,95,"I noticed bagutta.net runs on WooCommerce; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+wearejolies.com,Shopify,Gorgias,70,I noticed wearejolies.com runs on Shopify and uses Gorgias for chat; curious how you're handling shopper questions before checkout.,ok
+simmi.com,Shopify,none found,100,"I noticed simmi.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+marsthelabel.com,Shopify,Gorgias,70,I noticed marsthelabel.com runs on Shopify and uses Gorgias for chat; curious how you're handling shopper questions before checkout.,ok
+leshommes.com,Shopify,Shopify Inbox,70,I noticed leshommes.com runs on Shopify and uses Shopify Inbox for chat; curious how you're handling shopper questions before checkout.,ok
+artisans.life,Shopify,Tidio,85,I noticed artisans.life runs on Shopify and uses Tidio for chat; curious how you're handling shopper questions before checkout.,ok
+kontiki.fr,WooCommerce,none found,95,"I noticed kontiki.fr runs on WooCommerce; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+unimoda.cz,other/unknown,none found,70,I couldn't spot a chat widget on unimoda.cz; curious how you're handling shopper questions before checkout.,ok
+avocadostore.de,other/unknown,could not check,,,blocked
+bayon.es,PrestaShop,none found,90,"I noticed bayon.es runs on PrestaShop; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+oddmuse.co.uk,Shopify,Gorgias,70,I noticed oddmuse.co.uk runs on Shopify and uses Gorgias for chat; curious how you're handling shopper questions before checkout.,ok
+deldense.nl,WooCommerce,Trengo,65,I noticed deldense.nl runs on WooCommerce and uses Trengo for chat; curious how you're handling shopper questions before checkout.,ok
+juniqe.com,other/unknown,none found,70,I couldn't spot a chat widget on juniqe.com; curious how you're handling shopper questions before checkout.,ok
