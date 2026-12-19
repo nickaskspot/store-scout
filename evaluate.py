@@ -22,7 +22,7 @@ def canonical(value: str) -> str:
 
 def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: Path,
              workers: int = 4, top: int = 15, retry_none: bool = False,
-             signatures_path: Path = DEFAULT_SIGNATURES) -> dict:
+             signatures_path: Path = DEFAULT_SIGNATURES, no_scan: bool = False) -> dict:
     started_at = time.perf_counter()
     with input_path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -33,7 +33,10 @@ def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: P
 
     rerun_count = 0
     reused_count = 0
-    if retry_none:
+    if no_scan:
+        if not output_path.exists():
+            raise ValueError(f"Cannot summarize without scanning: {output_path} does not exist.")
+    elif retry_none:
         if not output_path.exists():
             raise ValueError(f"Cannot reuse results: {output_path} does not exist.")
         with output_path.open(newline="", encoding="utf-8-sig") as f:
@@ -72,18 +75,19 @@ def evaluate(input_path: Path, output_path: Path, log_path: Path, config_path: P
     with output_path.open(newline="", encoding="utf-8-sig") as f:
         predictions = {row["domain"].strip().lower(): row for row in csv.DictReader(f)}
     signatures: dict[str, dict] = {}
-    with log_path.open(encoding="utf-8") as f:
-        for line in f:
-            try:
-                entry = json.loads(line)
-                signatures[entry["domain"].strip().lower()] = {
-                    "matched": entry.get("chat_signature_matches", entry.get("chat_matches", [])),
-                    "script_src": entry.get("script_src_chat_matches", {}),
-                    "match_status": entry.get("chat_match_status", "unknown"),
-                    "selection_source": entry.get("chat_selection_source", "unknown"),
-                }
-            except (json.JSONDecodeError, KeyError):
-                continue
+    if log_path.exists():
+        with log_path.open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    entry = json.loads(line)
+                    signatures[entry["domain"].strip().lower()] = {
+                        "matched": entry.get("chat_signature_matches", entry.get("chat_matches", [])),
+                        "script_src": entry.get("script_src_chat_matches", {}),
+                        "match_status": entry.get("chat_match_status", "unknown"),
+                        "selection_source": entry.get("chat_selection_source", "unknown"),
+                    }
+                except (json.JSONDecodeError, KeyError):
+                    continue
 
     evaluated = 0
     correct = 0
@@ -174,11 +178,13 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=15, help="Number of mismatch pairs/examples to print")
     parser.add_argument("--retry-none", action="store_true",
                         help="Rerun rows currently marked none found in --output and reuse other results")
+    parser.add_argument("--no-scan", action="store_true",
+                        help="Recompute the summary from --output without fetching any sites")
     args = parser.parse_args()
     try:
         evaluate(Path(args.input), Path(args.output), Path(args.log), Path(args.config),
                  args.workers, args.top, retry_none=args.retry_none,
-                 signatures_path=Path(args.signatures))
+                 signatures_path=Path(args.signatures), no_scan=args.no_scan)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         parser.exit(2, f"Error: {exc}\n")
     return 0
