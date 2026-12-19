@@ -1,6 +1,6 @@
 # store-scout
 
-A small Python CLI that scans e-commerce homepages for platform and chat-widget signatures, scores leads using editable rules, and writes an Instantly-friendly CSV plus an append-only JSONL run log.
+A small Python CLI that checks e-commerce homepages for platform and chat-widget signatures, scores leads, and writes an Instantly-ready CSV plus an append-only JSONL run log.
 
 ## Requirements
 
