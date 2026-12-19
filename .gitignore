@@ -1,0 +1,5 @@
+reference/
+__pycache__/
+*.jsonl
+audio/
+evaluate_output.txt

@@ -1,0 +1,17 @@
+{
+  "scoring": {
+    "base": 30,
+    "platform_points": {"Shopify": 30, "WooCommerce": 25, "PrestaShop": 20, "Magento": 15, "Shoper": 20, "IdoSell": 20},
+    "unknown_platform_points": 0,
+    "no_chat_points": 40,
+    "basic_chats": ["Tidio", "Smartsupp", "tawk.to", "Crisp"],
+    "basic_chat_points": 25,
+    "other_chat_points": 10
+  },
+  "templates": {
+    "chat_found": "I noticed {domain} runs on {platform} and uses {chat_vendor} for chat; curious how you're handling shopper questions before checkout.",
+    "chat_found_unknown_platform": "I noticed {domain} uses {chat_vendor} for chat; curious how you're handling shopper questions before checkout.",
+    "no_chat": "I noticed {domain} runs on {platform}; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",
+    "no_chat_unknown_platform": "I couldn't spot a chat widget on {domain}; curious how you're handling shopper questions before checkout."
+  }
+}

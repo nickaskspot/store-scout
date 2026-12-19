@@ -1,0 +1,11 @@
+﻿domain,platform,chat_vendor,score,first_line,status
+allbirds.com,Shopify,none found,100,"I noticed allbirds.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+gymshark.com,Shopify,none found,100,"I noticed gymshark.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+bombas.com,Shopify,none found,100,"I noticed bombas.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+olipop.com,other/unknown,none found,0,,error: ConnectionError
+brooklinen.com,Shopify,none found,100,"I noticed brooklinen.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+deathwishcoffee.com,Shopify,Gorgias,70,I noticed deathwishcoffee.com runs on Shopify and uses Gorgias for chat—curious how you're handling shopper questions before checkout.,ok
+manuatelier.com,Shopify,none found,100,"I noticed manuatelier.com runs on Shopify; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
+www.fjallraven.com,other/unknown,none found,70,"I noticed www.fjallraven.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",http_403
+www.lego.com,other/unknown,none found,70,"I noticed www.lego.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",http_403
+www.patagonia.com,other/unknown,none found,70,"I noticed www.patagonia.com runs on other/unknown; I couldn't spot a chat widget, so I wondered how you're handling shopper questions before checkout.",ok
